@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Empire Tycoon: 2026 Global Edition</title>
+    <style>
+        :root { 
+            --primary: #00ff88; --secondary: #2196F3; --danger: #ff4444; 
+            --orange: #ff9800; --bg: #0a0a0b; --card: rgba(22, 22, 26, 0.9); 
+        }
+
+        body { 
+            background: linear-gradient(rgba(10, 10, 11, 0.85), rgba(10, 10, 11, 0.85)), 
+                        url('https://images.unsplash.com');
+            background-size: cover; background-attachment: fixed;
+            color: #fff; font-family: 'Segoe UI', sans-serif; margin: 0; padding-bottom: 90px;
+        }
+
+        /* UI ELEMENTS */
+        .header { background: var(--card); padding: 15px; border-bottom: 3px solid var(--primary); position: sticky; top: 0; z-index: 100; text-align: center; backdrop-filter: blur(10px); }
+        .money { color: var(--primary); font-size: 26px; font-weight: bold; margin: 0; text-shadow: 0 0 10px var(--primary); }
+        .stats { display: flex; justify-content: space-around; font-size: 10px; margin-top: 5px; color: #aaa; }
+        .heat-bar { height: 4px; background: #333; margin-top: 8px; border-radius: 2px; width: 80%; margin-left: 10%; }
+        .heat-fill { height: 100%; background: var(--danger); width: 0%; transition: 0.3s; }
+
+        /* MARKET EVENT BANNER */
+        .event-banner { display: none; background: var(--orange); color: #000; padding: 5px; font-weight: bold; font-size: 11px; text-transform: uppercase; animation: flash 1s infinite; }
+        @keyframes flash { 50% { opacity: 0.5; } }
+
+        .view { display: none; padding: 15px; animation: fadeIn 0.3s; }
+        .view.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+        .nav-bar { position: fixed; bottom: 0; width: 100%; background: #111; display: flex; border-top: 1px solid #333; z-index: 1000; }
+        .nav-item { flex: 1; padding: 15px 2px; text-align: center; cursor: pointer; color: #555; font-size: 9px; font-weight: bold; text-transform: uppercase; }
+        .nav-item.active { color: var(--primary); border-top: 3px solid var(--primary); background: rgba(255,255,255,0.05); }
+
+        .card { background: var(--card); padding: 15px; border-radius: 10px; border: 1px solid #333; margin-bottom: 10px; }
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        button { width: 100%; padding: 10px; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; transition: 0.2s; font-size: 11px; }
+        .btn-buy { background: #222; color: var(--primary); border: 1px solid var(--primary); }
+        .btn-war { background: var(--danger); color: white; }
+        .btn-prestige { background: linear-gradient(45deg, #ffd700, #ff8c00); color: #000; margin-bottom: 15px; }
+
+        .rank-item, .history-item { display: flex; justify-content: space-between; padding: 10px; border-bottom: 1px solid #222; font-size: 12px; }
+        .me { color: var(--primary); font-weight: bold; background: rgba(255,255,255,0.1); }
+        #log { text-align: center; font-size: 11px; color: var(--primary); padding: 10px; min-height: 20px; font-weight: bold; }
+        input { width: 100%; padding: 10px; box-sizing: border-box; background: #000; border: 1px solid #333; color: var(--primary); border-radius: 5px; margin-bottom: 10px; }
+    </style>
+</head>
+<body onload="initGame()">
+
+    <div class="header">
+        <div id="event-box" class="event-banner">MARKET EVENT ACTIVE</div>
+        <p class="money" id="money-display">$1,000</p>
+        <div class="stats">
+            <span>💰 +$<span id="income-display">0</span>/s</span>
+            <span>🪖 Army: <span id="army-display">0</span></span>
+            <span>⭐ Mult: <span id="mult-display">1.0</span>x</span>
+        </div>
+        <div class="heat-bar"><div id="heat-fill" class="heat-fill"></div></div>
+    </div>
+
+    <div id="log">System initialized. Awaiting orders.</div>
+
+    <!-- TAB 1: BIZ -->
+    <div id="view-biz" class="view active">
+        <div class="card" style="border: 2px solid var(--orange); background: rgba(255, 152, 0, 0.05);">
+            <strong>Govt. Grant</strong> <small id="grant-timer">Ready</small>
+            <button class="btn-buy" style="color:var(--orange); border-color:var(--orange)" onclick="claimGrant()">CLAIM GRANT</button>
+        </div>
+        <h3 style="color:var(--primary)">Legal Assets</h3>
+        <div class="grid">
+            <div class="card"><strong>Taxi Fleet</strong><br><small>$500</small><button class="btn-buy" onclick="buyBiz('Taxi', 500, 25, 0)">Buy</button></div>
+            <div class="card"><strong>Data Hub</strong><br><small>$5k</small><button class="btn-buy" onclick="buyBiz('Data', 5000, 350, 0)">Buy</button></div>
+            <div class="card"><strong>AI Center</strong><br><small>$100k</small><button class="btn-buy" onclick="buyBiz('AI', 100000, 9k, 0)">Buy</button></div>
+            <div class="card"><strong>Hedge Fund</strong><br><small>$5M</small><button class="btn-buy" onclick="buyBiz('Fund', 5M, 450k, 0)">Buy</button></div>
+        </div>
+    </div>
+
+    <!-- TAB 2: ILLEGAL -->
+    <div id="view-black" class="view">
+        <h3 style="color:var(--danger)">Black Market</h3>
+        <div class="grid">
+            <div class="card"><strong>Hackers</strong><br><small>$10k | 🔥5</small><button class="btn-buy" style="color:var(--danger); border-color:var(--danger)" onclick="buyBiz('Hackers', 10000, 1500, 5)">Hire</button></div>
+            <div class="card"><strong>Rogue Net</strong><br><small>$500k | 🔥20</small><button class="btn-buy" style="color:var(--danger); border-color:var(--danger)" onclick="buyBiz('Net', 500000, 80000, 20)">Buy</button></div>
+        </div>
+    </div>
+
+    <!-- TAB 3: WAR & ALLY -->
+    <div id="view-war" class="view">
+        <h3 style="color:var(--danger)">Military Ops</h3>
+        <div class="card">
+            <strong>Target: <span id="target-name">...</span></strong><br>
+            <small>Power: <span id="target-power">0</span></small>
+            <button class="btn-buy" style="color:white" onclick="buyArmy()">Recruit Army ($2.5k)</button>
+            <button class="btn-war" onclick="attack()">INVASION</button>
+        </div>
+        <h3 style="color:var(--secondary)">Alliances</h3>
+        <div class="card">
+            <strong>Ally: <span id="ally-name">...</span></strong>
+            <button class="btn-buy" style="color:var(--secondary); border-color:var(--secondary)" onclick="formAlliance()">Ally ($<span id="ally-cost">0</span>)</button>
+        </div>
+    </div>
+
+    <!-- TAB 4: RANK -->
+    <div id="view-rank" class="view">
+        <h3 style="color:var(--secondary)">Leaderboard</h3>
+        <button id="prestige-btn" class="btn-prestige" style="display:none" onclick="prestige()">ASCEND TO GEN +1</button>
+        <input type="text" id="search" placeholder="Search tycoons..." onkeyup="updateUI()">
+        <div id="ranks"></div>
+    </div>
+
+    <!-- TAB 5: LOGS & SETTINGS -->
+    <div id="view-logs" class="view">
+        <h3 style="color:var(--primary)">Settings</h3>
+        <div class="card">
+            <p>UI Theme:</p>
+            <div style="display:flex; gap:5px;">
+                <button style="background:#00ff88; color:#000" onclick="setTheme('#00ff88')">G</button>
+                <button style="background:#ff4444" onclick="setTheme('#ff4444')">R</button>
+                <button style="background:#2196F3" onclick="setTheme('#2196F3')">B</button>
+                <button style="background:#9c27b0" onclick="setTheme('#9c27b0')">P</button>
+            </div>
+            <button onclick="wipeData()" style="background:none; color:var(--danger); font-size:10px; margin-top:10px;">WIPE DATA</button>
+        </div>
+        <h3>Mission Logs</h3>
+        <div id="history-list"></div>
+    </div>
+
+    <div class="nav-bar">
+        <div class="nav-item active" onclick="switchView('biz', event)">Biz</div>
+        <div class="nav-item" onclick="switchView('black', event)">Illegal</div>
+        <div class="nav-item" onclick="switchView('war', event)">War</div>
+        <div class="nav-item" onclick="switchView('rank', event)">Rank</div>
+        <div class="nav-item" onclick="switchView('logs', event)">Logs</div>
+    </div>
+
+    <script>
+        let game = { money: 1000, income: 0, army: 0, heat: 0, allyDef: 0, mult: 1.0, history: [], lastGrant: 0, theme: '#00ff88', eventMult: 1.0 };
+        let rivals = [];
+        const marketEvents = [
+            { name: "STOCK BOOM", m: 2.5, c: "#00ff88", msg: "Bull Market! Income 2.5x!" },
+            { name: "MARKET CRASH", m: 0.4, c: "#ff4444", msg: "Global Recession! Income 0.4x!" },
+            { name: "TECH BUBBLE", m: 1.8, c: "#2196F3", msg: "Tech is soaring! Income 1.8x!" },
+            { name: "POLICE CRACKDOWN", m: 0.7, c: "#ff9800", msg: "Heavy policing. Heat risks higher." }
+        ];
+
+        function initGame() {
+            let saved = localStorage.getItem("EmpireUltraSave");
+            if (saved) game = JSON.parse(saved);
+            setTheme(game.theme || '#00ff88');
+
+            for(let i=1; i<=145; i++) {
+                rivals.push({ name: "Tycoon #" + i, money: Math.floor(Math.pow(1.38, i) * 2000), power: Math.floor(Math.pow(1.34, i) * 25) });
+            }
+
+            setInterval(() => { 
+                game.money += (game.income * game.mult * game.eventMult)/10; 
+                if (game.heat > 0) game.heat -= 0.05;
+                if (game.heat > 80 && Math.random() < 0.01) policeRaid();
+                if (Math.random() < 0.003) checkCounterAttack();
+                if (Math.random() < 0.002) runEvent(); // Random event trigger
+                updateUI(); 
+            }, 100);
+            setInterval(() => localStorage.setItem("EmpireUltraSave", JSON.stringify(game)), 10000);
+        }
+
+        function runEvent() {
+            let e = marketEvents[Math.floor(Math.random() * marketEvents.length)];
+            game.eventMult = e.m;
+            let box = document.getElementById('event-box');
+            box.style.display = "block"; box.style.background = e.c; box.innerText = e.msg;
+            logMsg(e.name + " ACTIVE");
+            setTimeout(() => { game.eventMult = 1.0; box.style.display = "none"; }, 10000);
+        }
+
+        function setTheme(c) { game.theme = c; document.documentElement.style.setProperty('--primary', c); }
+
+        function switchView(v, e) {
+            document.querySelectorAll('.view').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+            document.getElementById('view-' + v).classList.add('active');
+            if(e) e.currentTarget.classList.add('active');
+            if(v === 'logs') renderHistory();
+        }
+
+        function buyBiz(n, c, i, h) {
+            if(game.money >= c) { game.money -= c; game.income += i; game.heat = Math.min(100, game.heat + h); logMsg(n + " bought."); }
+            else logMsg("No cash!", true);
+        }
+
+        function buyArmy() { if(game.money >= 2500) { game.money -= 2500; game.army += 500; } }
+
+        function claimGrant() {
+            let now = Date.now();
+            if (now - game.lastGrant > 120000) {
+                let r = Math.floor(1500 + (game.income * 15));
+                game.money += r; game.lastGrant = now; logMsg("Grant Cleared!");
+                game.history.unshift({txt: "Govt. Grant", val: "+$" + r.toLocaleString(), c: "var(--orange)"});
+            }
+        }
+
+        function attack() {
+            let all = [...rivals, {name:"YOU", money:game.money}].sort((a,b) => b.money - a.money);
+            let target = all[all.findIndex(p => p.name === "YOU") - 1];
+            if(!target) return;
+            if(game.army > target.power) {
+                let loot = Math.floor(target.money * 0.6);
+                game.money += loot; target.money -= loot;
+                game.history.unshift({txt: "Raided " + target.name, val: "+$" + loot.toLocaleString(), c: "var(--primary)"});
+                logMsg("Target Wiped!");
+            } else { game.army = 0; logMsg("Defeat!", true); }
+        }
+
+        function formAlliance() {
+            let ally = rivals.slice().sort((a,b) => a.money - b.money).find(r => r.money > 0 && r.money < game.money * 0.5);
+            if(!ally) return;
+            let cost = Math.floor(ally.money * 0.8);
+            if(game.money >= cost) { game.money -= cost; game.allyDef += Math.floor(ally.power * 0.7); ally.money = 0; logMsg("Ally Joined."); }
+        }
+
+        function policeRaid() {
+            let loss = Math.floor(game.money * 0.2);
+            game.money -= loss; game.heat = 15;
+            game.history.unshift({txt: "POLICE RAID!", val: "-$" + loss.toLocaleString(), c: "var(--danger)"});
+            logMsg("POLICE RAID!", true);
+        }
+
+        function prestige() {
+            if(confirm("Prestige? (Reset for +1.0 Mult)")) {
+                game.money = 1000; game.income = 0; game.army = 0; game.mult += 1.0;
+                localStorage.setItem("EmpireUltraSave", JSON.stringify(game));
+                location.reload();
+            }
+        }
+
+        function checkCounterAttack() {
+            let attacker = rivals[Math.floor(Math.random() * rivals.length)];
+            if(attacker.power > (game.army + game.allyDef) && attacker.money > game.money * 0.5) {
+                let loss = Math.floor(game.money * 0.12);
+                game.money -= loss;
+                game.history.unshift({txt: "Raid by " + attacker.name, val: "-$" + loss.toLocaleString(), c: "var(--danger)"});
+                logMsg("Under Attack!", true);
+            }
+        }
+
+        function updateUI() {
+            document.getElementById('money-display').innerText = "$" + Math.floor(game.money).toLocaleString();
+            document.getElementById('income-display').innerText = Math.floor(game.income * game.mult * game.eventMult).toLocaleString();
+            document.getElementById('army-display').innerText = game.army.toLocaleString();
+            document.getElementById('mult-display').innerText = game.mult.toFixed(1);
+            document.getElementById('heat-fill').style.width = game.heat + "%";
+
+            let all = [...rivals, {name:"YOU", money:game.money}].sort((a,b) => b.money - a.money);
+            let myRank = all.findIndex(p => p.name === "YOU");
+            document.getElementById('prestige-btn').style.display = (myRank === 0) ? 'block' : 'none';
+            if(all[myRank-1]) {
+                document.getElementById('target-name').innerText = all[myRank-1].name;
+                document.getElementById('target-power').innerText = all[myRank-1].power.toLocaleString();
+            }
+            let pAlly = rivals.slice().sort((a,b) => a.money - b.money).find(r => r.money > 0);
+            if(pAlly) {
+                document.getElementById('ally-name').innerText = pAlly.name;
+                document.getElementById('ally-cost').innerText = Math.floor(pAlly.money * 0.8).toLocaleString();
+            }
+            let grantRem = Math.ceil((120000 - (Date.now() - game.lastGrant)) / 1000);
+            document.getElementById('grant-timer').innerText = grantRem > 0 ? grantRem + "s" : "Ready";
+            let q = document.getElementById('search').value.toLowerCase();
+            let vis = q ? all.filter(p => p.name.toLowerCase().includes(q)).slice(0, 10) : all.slice(Math.max(0, myRank-5), myRank+10);
+            document.getElementById('ranks').innerHTML = vis.map(p => `<div class="rank-item ${p.name=='YOU'?'me':''}"><span>#${all.indexOf(p)+1} ${p.name}</span><span>$${Math.floor(p.money).toLocaleString()}</span></div>`).join('');
+        }
+
+        function renderHistory() {
+            document.getElementById('history-list').innerHTML = game.history.map(h => `<div class="history-item"><span style="color:${h.c}">${h.txt}</span><span>${h.val}</span></div>`).join('') || "No logs.";
+        }
+
+        function wipeData() { if(confirm("Clear Progress?")) { localStorage.clear(); location.reload(); } }
+        function logMsg(m, d) { let l = document.getElementById('log'); l.innerText = m; l.style.color = d ? "var(--danger)" : "var(--primary)"; }
+    </script>
+</body>
+</html>
